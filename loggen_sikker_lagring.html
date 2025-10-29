@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="no">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Loggen</title>
+  <style>
+    :root{
+      --bg:#0f172a; --card:#1f293b; --border:#334155; --text:#e5e7eb; --muted:#94a3b8;
+      --green:#16a34a; --green-bg:#052e16; --red:#b91c1c; --red-bg:#3b0d0d;
+    }
+    *{box-sizing:border-box}
+    body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,Segoe UI,Inter,Roboto,Arial,sans-serif}
+    h1{font-size:1.6rem;margin:20px 0;text-align:center}
+    .wrap{max-width:900px;margin:auto;padding:14px}
+    .warning{background:#3b0d0d;border:1px solid #7f1d1d;color:#fecaca;padding:10px;border-radius:8px;margin-bottom:10px;text-align:center;display:none}
+    .card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:12px;margin-bottom:12px}
+    input,textarea,select{width:100%;background:#0b1220;border:1px solid var(--border);color:var(--text);padding:10px;border-radius:8px;margin:6px 0}
+    input[type=file]{border:none;background:transparent;padding:0;margin-top:6px}
+    button{border:1px solid var(--border);background:#0b1220;color:var(--text);padding:8px 12px;border-radius:8px;cursor:pointer}
+    button.primary{background:var(--green-bg);border-color:#14532d;color:#bbf7d0}
+    button.danger{background:var(--red-bg);border-color:#7f1d1d;color:#fee2e2}
+    .overview{display:flex;flex-wrap:wrap;gap:8px}
+    .pill{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border-radius:999px;border:1px solid var(--border);background:#0b1220;cursor:pointer}
+    .pill .icon{font-size:1rem}
+    .pill.red{border-color:var(--red);}
+    .pill.green{border-color:var(--green);}
+    .photos{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px;margin-top:10px}
+    .photos img{width:100%;height:120px;object-fit:cover;border-radius:10px;border:1px solid var(--border);background:#0b1220}
+    dialog{border:none;border-radius:12px;padding:0;max-width:min(92vw,820px)}
+    dialog::backdrop{background:rgba(0,0,0,.6)}
+    .dlg{background:var(--card);border:1px solid var(--border);border-radius:12px;max-height:85vh;overflow:auto}
+    .dlg .hd{display:flex;justify-content:space-between;align-items:center;padding:12px;border-bottom:1px solid var(--border)}
+    .dlg .bd{padding:12px}
+    .dlg .ft{display:flex;gap:8px;justify-content:flex-end;padding:12px;border-top:1px solid var(--border)}
+  </style>
+</head>
+<body>
+  <h1>📘 Loggen</h1>
+  <div class="wrap">
+    <div id="warning" class="warning">⚠️ Kan ikke lagre – åpne i Chrome eller Firefox for at lagring skal fungere.</div>
+
+    <div class="card">
+      <input id="search" type="text" placeholder="Søk ordrenummer eller adresse..." />
+      <div id="overview" class="overview"></div>
+      <div id="emptyOverview" style="color:#94a3b8;margin-top:6px;display:none">Ingen poster enda.</div>
+    </div>
+
+    <div class="card">
+      <h3>Ny registrering</h3>
+      <textarea id="address" rows="2" placeholder="Adresse"></textarea>
+      <input id="orderNumber" type="text" placeholder="Ordrenummer" />
+      <input id="dateField" type="date" />
+      <textarea id="note" rows="2" placeholder="Notat (valgfritt)"></textarea>
+      <select id="status">
+        <option value="green">✅ Grønn</option>
+        <option value="red">❌ Rød</option>
+      </select>
+      <label style="color:#94a3b8">Bilder (du kan velge flere):</label>
+      <input id="photo" type="file" accept="image/*" multiple capture="environment" />
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
+        <button id="save" class="primary">💾 Lagre</button>
+        <button id="clear">🧹 Tøm skjema</button>
+      </div>
+    </div>
+  </div>
+
+  <dialog id="viewer">
+    <div class="dlg">
+      <div class="hd">
+        <strong id="dlgTitle">Detaljer</strong>
+        <button id="closeDlg">Lukk</button>
+      </div>
+      <div class="bd">
+        <select id="dlgStatus">
+          <option value="green">✅ Grønn</option>
+          <option value="red">❌ Rød</option>
+        </select>
+        <div id="dlgDate" style="margin-top:6px;color:#94a3b8"></div>
+        <div id="dlgAddress" style="white-space:pre-wrap;margin-top:8px"></div>
+        <div id="dlgNote" style="margin-top:6px;color:#94a3b8"></div>
+        <div id="dlgPhotos" class="photos"></div>
+      </div>
+      <div class="ft">
+        <button id="dlgDelete" class="danger">🗑️ Slett</button>
+        <button id="dlgSave" class="primary">💾 Lagre endringer</button>
+      </div>
+    </div>
+  </dialog>
+
+  <script>
+    const el=id=>document.getElementById(id);
+    const warning=el('warning'), overview=el('overview'), emptyOverview=el('emptyOverview'), search=el('search');
+    const address=el('address'), orderNumber=el('orderNumber'), dateField=el('dateField'), note=el('note'), status=el('status'), photo=el('photo');
+    const viewer=el('viewer'), dlgTitle=el('dlgTitle'), dlgStatus=el('dlgStatus'), dlgDate=el('dlgDate'), dlgAddress=el('dlgAddress'), dlgNote=el('dlgNote'), dlgPhotos=el('dlgPhotos');
+    const dlgSave=el('dlgSave'), dlgDelete=el('dlgDelete'), closeDlg=el('closeDlg');
+
+    let dbAvailable=true, cache=[], viewing=null;
+
+    function testIndexedDB(){
+      try{
+        if(!window.indexedDB){dbAvailable=false;return;}
+        const req=indexedDB.open('testDB'); req.onerror=()=>dbAvailable=false;
+      }catch(e){dbAvailable=false;}
+    }
+
+    testIndexedDB();
+    if(!dbAvailable) warning.style.display='block';
+
+    const DB_NAME='loggenDB', STORE='entries';
+    function openDB(){
+      return new Promise((res,rej)=>{
+        const req=indexedDB.open(DB_NAME,6);
+        req.onupgradeneeded=()=>{const db=req.result;if(!db.objectStoreNames.contains(STORE)){db.createObjectStore(STORE,{keyPath:'id',autoIncrement:true});}};
+        req.onsuccess=()=>res(req.result);req.onerror=()=>rej(req.error);
+      });
+    }
+    async function dbAll(){const db=await openDB();return new Promise((res,rej)=>{const tx=db.transaction(STORE,'readonly');const rq=tx.objectStore(STORE).getAll();rq.onsuccess=()=>res(rq.result.sort((a,b)=>b.createdAt-a.createdAt));rq.onerror=()=>rej(rq.error);});}
+    async function dbAdd(e){const db=await openDB();return new Promise((res,rej)=>{const tx=db.transaction(STORE,'readwrite');tx.objectStore(STORE).add(e);tx.oncomplete=()=>res();tx.onerror=()=>rej(tx.error);});}
+    async function dbPut(e){const db=await openDB();return new Promise((res,rej)=>{const tx=db.transaction(STORE,'readwrite');tx.objectStore(STORE).put(e);tx.oncomplete=()=>res();tx.onerror=()=>rej(tx.error);});}
+    async function dbDel(id){const db=await openDB();return new Promise((res,rej)=>{const tx=db.transaction(STORE,'readwrite');tx.objectStore(STORE).delete(id);tx.oncomplete=()=>res();tx.onerror=()=>rej(tx.error);});}
+
+    function iconFor(s){return s==='red'?'❌':'✅'}
+    function todayISO(){return new Date().toISOString().slice(0,10);}
+    function fmtDate(iso){if(!iso)return'';const [y,m,d]=iso.split('-');return `${d}.${m}.${y}`;}
+    function fileToDataURL(f){return new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(fr.result);fr.readAsDataURL(f);});}
+    function downloadDataURL(url,name){const a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();}
+
+    async function renderAll(){
+      cache=await dbAll();
+      const q=(search.value||'').toLowerCase();
+      const items=q?cache.filter(x=>(x.orderNumber||'').toLowerCase().includes(q)||(x.address||'').toLowerCase().includes(q)):cache;
+      overview.innerHTML='';
+      emptyOverview.style.display=items.length?'none':'block';
+      for(const it of items){const pill=document.createElement('button');pill.className='pill '+(it.status||'green');pill.innerHTML=`<span>${iconFor(it.status)}</span>${it.orderNumber}`;pill.addEventListener('click',()=>openViewer(it));overview.appendChild(pill);}
+    }
+
+    async function openViewer(it){
+      viewing=it;
+      dlgTitle.textContent='Ordre '+it.orderNumber;
+      dlgStatus.value=it.status||'green';
+      dlgDate.textContent='Dato: '+fmtDate(it.date||todayISO());
+      dlgAddress.textContent=it.address||'';
+      dlgNote.textContent=it.note||'';
+      dlgPhotos.innerHTML='';
+      (it.photos||[]).forEach((d,i)=>{const div=document.createElement('div');const img=document.createElement('img');img.src=d;const btn=document.createElement('button');btn.textContent='💾 Last ned';btn.onclick=()=>downloadDataURL(d,`ordre_${it.orderNumber}_${i+1}.jpg`);div.appendChild(img);div.appendChild(btn);dlgPhotos.appendChild(div);});
+      viewer.showModal();
+    }
+
+    dlgSave.onclick=async()=>{if(!viewing)return;viewing.status=dlgStatus.value;await dbPut(viewing);viewer.close();renderAll();};
+    dlgDelete.onclick=async()=>{if(!viewing)return;if(confirm('Slette?')){await dbDel(viewing.id);viewer.close();renderAll();}};
+    closeDlg.onclick=()=>viewer.close();
+    viewer.addEventListener('click',e=>{if(e.target===viewer)viewer.close();});
+    search.oninput=renderAll;
+
+    el('save').onclick=async()=>{
+      if(!dbAvailable){alert('Kan ikke lagre – åpne i Chrome eller Firefox.');return;}
+      const addr=address.value.trim(),ord=orderNumber.value.trim();if(!addr||!ord){alert('Adresse og ordrenummer må fylles ut.');return;}
+      const chosenDate=dateField.value||todayISO();const photos=[];for(const f of photo.files){photos.push(await fileToDataURL(f));}
+      const entry={address:addr,orderNumber:ord,date:chosenDate,note:note.value.trim(),status:status.value,photos,createdAt:Date.now()};
+      await dbAdd(entry);address.value='';orderNumber.value='';dateField.value='';note.value='';photo.value='';status.value='green';renderAll();
+      window.scrollTo({top:0,behavior:'smooth'});
+    };
+
+    el('clear').onclick=()=>{address.value='';orderNumber.value='';dateField.value='';note.value='';photo.value='';status.value='green';};
+
+    renderAll();
+  </script>
+</body>
+</html>
